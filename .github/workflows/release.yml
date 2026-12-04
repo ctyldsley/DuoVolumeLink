@@ -82,6 +82,16 @@ jobs:
             --title "Duo Volume Link $GITHUB_REF_NAME"
           )
 
+          # Put this version's CHANGELOG.md section above the generated notes.
+          awk -v tag="## $GITHUB_REF_NAME" '
+            $0 == tag { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [[ -s "$RUNNER_TEMP/notes.md" ]]; then
+            args+=(--notes-file "$RUNNER_TEMP/notes.md")
+          fi
+
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             args+=(--prerelease)
           fi
