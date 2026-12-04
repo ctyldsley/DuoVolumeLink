@@ -70,6 +70,8 @@ public final class ThorKeyService extends AccessibilityService {
     private boolean linkedSyncInFlight;
     private int linkedSyncTarget = -1;
     private int pendingLinkedSecondary = -1;
+    /** Primary level waiting to be applied once the matching secondary write has landed. */
+    private int pendingLinkedMain = -1;
     /** 最近一次已知的主屏档位；保持平衡模式用它判断副屏是否被手动改过。 */
     private int lastMainVolume = -1;
     private PowerManager.WakeLock linkedSyncWakeLock;
@@ -345,10 +347,15 @@ public final class ThorKeyService extends AccessibilityService {
                 VolumeControl.learnLinkedBalance(
                         this, VolumeControl.readMain(this), VolumeControl.mainMax(this));
             }
-            // 主屏由 AudioManager 同步完成；副屏目标与自动跟随共用同一个合并队列。
-            lastMainVolume = VolumeControl.adjustMain(
-                    this, delta, Prefs.isLinkedSystemVolumeUiEnabled(this));
-            requestLinkedSync(false);
+            // Write the secondary level BEFORE changing the primary volume. AYN firmware
+            // recalculates the bottom-screen gain for low-latency audio paths (e.g. emulators
+            // such as watermelonDS) when the primary volume changes, reading the secondary
+            // setting at that moment. Writing it first stops that path lagging one step behind.
+            int max = VolumeControl.mainMax(this);
+            int base = pendingLinkedMain >= 0 ? pendingLinkedMain : VolumeControl.readMain(this);
+            int targetMain = Math.max(0, Math.min(max, base + delta));
+            pendingLinkedMain = targetMain;
+            requestLinkedSync(false, targetMain);
         } else {
             pendingSecondaryDelta += delta;
             drainSecondaryAdjust();
@@ -516,8 +523,11 @@ public final class ThorKeyService extends AccessibilityService {
     }
 
     private void requestLinkedSync(boolean keepAwake) {
-        int target = VolumeControl.linkedTarget(
-                this, VolumeControl.readMain(this), VolumeControl.mainMax(this));
+        requestLinkedSync(keepAwake, VolumeControl.readMain(this));
+    }
+
+    private void requestLinkedSync(boolean keepAwake, int main) {
+        int target = VolumeControl.linkedTarget(this, main, VolumeControl.mainMax(this));
         // 若最新目标与正在写入的目标相同，无需再追加一次相同写入。
         pendingLinkedSecondary = linkedSyncInFlight && target == linkedSyncTarget ? -1 : target;
         if (keepAwake) refreshLinkedSyncWakeLock();
@@ -528,6 +538,7 @@ public final class ThorKeyService extends AccessibilityService {
     private void drainLinkedSync() {
         if (linkedSyncInFlight) return;
         if (Prefs.getMode(this) != Prefs.MODE_SYNC || pendingLinkedSecondary < 0) {
+            applyPendingLinkedMain();
             finishLinkedSync();
             return;
         }
@@ -540,6 +551,8 @@ public final class ThorKeyService extends AccessibilityService {
                 linkedSyncInFlight = false;
                 linkedSyncTarget = -1;
                 if (!ok) Ui.toast(ThorKeyService.this, getString(R.string.linked_sync_failed));
+                // The secondary level is now stored, so the primary change can follow it.
+                applyPendingLinkedMain();
                 if (pendingLinkedSecondary >= 0) {
                     drainLinkedSync();
                 } else {
@@ -547,6 +560,17 @@ public final class ThorKeyService extends AccessibilityService {
                 }
             }
         });
+    }
+
+    /** Applies a primary level queued by a Linked-mode key press, after its secondary write. */
+    private void applyPendingLinkedMain() {
+        if (pendingLinkedMain < 0) return;
+        int target = pendingLinkedMain;
+        pendingLinkedMain = -1;
+        // Record the new level before Android broadcasts the change, so balance learning
+        // compares against the level that was just applied.
+        lastMainVolume = VolumeControl.setMain(
+                this, target, Prefs.isLinkedSystemVolumeUiEnabled(this));
     }
 
     private void refreshLinkedSyncWakeLock() {

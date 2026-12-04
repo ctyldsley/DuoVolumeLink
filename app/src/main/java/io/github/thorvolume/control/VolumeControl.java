@@ -60,6 +60,21 @@ final class VolumeControl {
         }
     }
 
+    /** Sets the primary media volume to an absolute level and returns the level applied. */
+    static int setMain(Context context, int target, boolean showSystemUi) {
+        try {
+            AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (audio == null) throw new IllegalStateException("AudioManager unavailable");
+            int max = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+            int safe = Math.max(0, Math.min(max, target));
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, safe, showSystemUi ? AudioManager.FLAG_SHOW_UI : 0);
+            return safe;
+        } catch (Throwable error) {
+            Prefs.recordError(context, context.getString(R.string.error_adjust_main), error);
+            return readMain(context);
+        }
+    }
+
     static void readSecondary(final Context context, final VolumeCallback callback) {
         SecondaryVolumeGateway.read(context,
                 wrap(context, false, R.string.error_read_secondary, callback));
