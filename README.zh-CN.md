@@ -1,6 +1,6 @@
 # Duo Volume Link
 
-> 本项目是 [Thor Volume Link](https://github.com/pth2000/ThorVolumeLink) 的分支，增加了对 Retroid Pocket Duo / Duo Lite（Android 15/16）的支持。Lite 版本已在 Retroid Pocket Duo（Android 16，固件 `RPDuo_V1.0.0.108_20261018`）上实机验证可用；Standard 版本和 Duo Lite 尚未验证。Android 14 及以上无法直接安装 Lite，需要使用 `adb install --bypass-low-target-sdk-block`，或改用 Standard 版本。卸载 Lite 会同时删除系统中的 `secondary_screen_volume_level` 设置项，重新安装并调节音量即可恢复。完整说明见 [English README](README.md)。
+> 本项目是 [Thor Volume Link](https://github.com/pth2000/ThorVolumeLink) 的分支，增加了对 Retroid Pocket Duo / Duo Lite（Android 15/16）的支持。Lite 版本已在 Retroid Pocket Duo（Android 16，固件 `RPDuo_V1.0.0.108_20261018`）上实机验证可用；Standard 版本和 Duo Lite 尚未验证。在 Duo 上安装请参阅下方的[分步安装指南](#在-retroid-pocket-duo-上安装)。卸载 Lite 会同时删除系统中的 `secondary_screen_volume_level` 设置项，重新安装并调节音量即可恢复。完整说明见 [English README](README.md)。
 
 简体中文 · [English](README.md)
 
@@ -9,6 +9,72 @@
 [![Android](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)](#版本区别)
 
 Duo Volume Link 是一款面向双屏 Android 掌机 Retroid Pocket Duo / Duo Lite 和 AYN Thor 的开源音量控制工具。它可以让实体音量键控制主屏、副屏，或按相对比例联动两块屏幕的音量。
+
+## 在 Retroid Pocket Duo 上安装
+
+有两种安装方式。如果手边有电脑，推荐使用第一种：它已在 Duo 上验证可用，而且只需要操作一次。
+
+### 方式一：Lite，借助电脑安装（推荐）
+
+在 Duo 上直接点击 Lite 的 APK 无法安装，系统会提示“应用与您的设备不兼容，未安装”。这是 Android 15/16 对 Lite 这类构建方式的应用设置的限制，因此需要在电脑上使用 Google 提供的免费工具 adb 安装。第一次操作大约需要 10 分钟。
+
+你需要一台 Windows 电脑或 Mac，以及一根能传输数据的 USB 线（有些线只能充电）。
+
+**在 Duo 上**
+
+1. 打开**设置**，搜索**版本号**，连续点击 7 次，直到提示你已处于开发者模式。
+2. 返回**设置**，搜索 **USB 调试**并将其打开。
+
+**在电脑上**
+
+3. 从 [Google 下载页面](https://developer.android.com/tools/releases/platform-tools)下载适用于你电脑的 **SDK Platform-Tools** 并解压，会得到一个名为 `platform-tools` 的文件夹。
+4. 从[最新发布页](https://github.com/ctyldsley/DuoVolumeLink/releases/latest)下载 `DuoVolumeLink-v0.2.5-lite.apk`，并把它移动到 **`platform-tools` 文件夹里**。APK 放在电脑上，而不是 Duo 上。
+5. 用 USB 线把 Duo 连接到电脑。
+6. 在 `platform-tools` 文件夹中打开终端：
+   - **Windows：**打开该文件夹，按住 **Shift**，在空白处单击右键，选择**在终端中打开**（或**在此处打开 PowerShell 窗口**）。
+   - **Mac：**打开**终端**，输入 `cd `（后面带一个空格），把 `platform-tools` 文件夹拖进窗口，然后按**回车**。
+7. 输入以下命令并按**回车**，确认电脑能识别 Duo：
+
+   ```
+   ./adb devices
+   ```
+
+   Duo 上会弹出“是否允许 USB 调试”的提示，勾选**始终允许**并点击**允许**。再次运行该命令，应能看到你的 Duo，后面显示 `device`。
+8. 安装应用：
+
+   ```
+   ./adb install --bypass-low-target-sdk-block DuoVolumeLink-v0.2.5-lite.apk
+   ```
+
+   显示 `Success` 即表示安装完成，之后不再需要电脑。如果你下载的是更新的版本，输入 `DuoV` 后按 **Tab** 键，文件名会自动补全。
+
+**回到 Duo 上**
+
+9. 打开 **Duo Volume Link**。系统会提示一次“此应用专为旧版 Android 打造”，这是正常现象，继续即可。
+10. 按提示允许**修改系统设置**权限。
+11. 在**设置 → 无障碍**中启用本应用的按键服务。
+12. 在主页面选择一种模式。
+
+现在可以关闭 USB 调试。重启后应用仍可正常使用，不再需要连接电脑。
+
+**遇到问题**
+
+| 提示 | 解决方法 |
+| --- | --- |
+| `adb is not recognized` 或 `command not found` | 确认命令以 `./` 开头，并且终端是在 `platform-tools` 文件夹中打开的。 |
+| 没有列出设备，或显示 `unauthorized` | 查看 Duo 上是否有“允许 USB 调试”的弹窗。如果没有，换一根线或换一个 USB 接口再试。 |
+| `No such file` 或 `failed to stat` | APK 不在 `platform-tools` 文件夹中，或文件名不一致。使用第 8 步中的 **Tab** 自动补全。 |
+
+### 方式二：Standard，无需电脑
+
+Standard 版本点击 APK 即可安装，但需要运行免费的 [Shizuku](https://shizuku.rikka.app/) 应用才能调节下屏音量。Shizuku 通过设备上的无线调试完成设置，按照 Shizuku 应用内的引导操作即可。
+
+1. 安装 Shizuku，并按照应用内的说明启动它。
+2. 从[最新发布页](https://github.com/ctyldsley/DuoVolumeLink/releases/latest)下载 `DuoVolumeLink-v0.2.5-standard.apk`，点击安装。
+3. 打开 Duo Volume Link，选择 Shizuku 并授予权限。
+4. 在**设置 → 无障碍**中启用本应用的按键服务，然后选择一种模式。
+
+Standard 尚未在 Duo 上验证。如果你尝试了，欢迎提交 issue 告诉我们结果。除非设备已 root，否则每次重启后都需要重新启动 Shizuku。
 
 ## 功能特性
 
@@ -46,7 +112,7 @@ Standard 保持现代目标 SDK，通过额外授权完成相同的副屏音量�
 
 ## 使用方法
 
-1. 优先安装 Lite（在 Retroid Pocket Duo 上需通过 adb 安装）。
+1. 安装应用：Retroid Pocket Duo 用户请按照[在 Retroid Pocket Duo 上安装](#在-retroid-pocket-duo-上安装)操作；AYN Thor 用户直接点击 Lite 的 APK 安装即可。
 2. 打开 Duo Volume Link，允许应用修改系统设置。
 3. 在 Android 无障碍设置中启用本应用的按键服务。
 4. 打开**设置 → 按键与控制**，选择是否使用实体键切换模式。
